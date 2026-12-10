@@ -200,6 +200,14 @@ button.ghost:hover{background:var(--panel-deep);color:var(--ink)}
 }
 .masterrow .note{font-size:.75rem;color:var(--ink-soft);max-width:520px;line-height:1.7}
 
+/* ── PRO 表示 ── */
+.pro-tag{font-family:var(--mono);font-size:.62rem;letter-spacing:.1em;color:var(--led-amber);margin-left:4px}
+body.is-pro .pro-tag{display:none}
+.planrow[hidden]{display:none}
+.planrow{margin-top:26px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:center;
+  font-size:.78rem;color:var(--ink-soft)}
+.planrow a{color:var(--ink);font-weight:700;text-underline-offset:3px}
+
 /* ── 仕様表 ── */
 details.spec{margin-top:34px;border-top:1px solid var(--line);padding-top:16px}
 details.spec summary{
@@ -236,6 +244,8 @@ footer{
     </div>
   </header>
 
+  <div id="account" hidden></div>
+
   <div class="lcd" role="status" aria-live="polite">
     <div class="readout" id="lcdText">READY ── ファイルヲ ニュウリョク シテクダサイ</div>
     <div class="meter" id="lcdMeter" aria-hidden="true"></div>
@@ -255,7 +265,7 @@ footer{
   <div class="strips" id="strips"></div>
 
   <div class="masterrow" id="masterrow" style="display:none">
-    <button class="primary" id="convertAll">▶ すべて変換</button>
+    <button class="primary" id="convertAll">▶ すべて変換 <span class="pro-tag">★PRO</span></button>
     <p class="note">
       動画変換は実時間再生によるエンコードのため、動画の長さと同程度の時間を要します。
       タブを前面に保ったままお待ちください。
@@ -276,12 +286,19 @@ footer{
     </table>
   </details>
 
+  <nav class="planrow" id="planrow" hidden>
+    <span>★PRO：動画変換・MP3出力・PDF組版・一括変換</span>
+    <a href="/pricing/">料金プラン</a>
+    <a href="/legal/tokushoho.html">特定商取引法に基づく表記</a>
+  </nav>
+
   <footer>
     ALL CONVERSION RUNS LOCALLY IN YOUR BROWSER ── NO UPLOAD<br>
     CH: <span id="chCount">0</span> ／ DONE: <span id="doneCount">0</span>
   </footer>
 </div>
 
+<script src="/shared/billing.js"></script>
 <script>
 "use strict";
 
@@ -431,7 +448,7 @@ function renderStrip(item) {
       <label>
         <span class="sr-only">出力形式</span>
         <select aria-label="出力形式">
-          ${targets.map(t => `<option value="${t}">${t.toUpperCase()}</option>`).join("")}
+          ${targets.map(t => `<option value="${t}">${t.toUpperCase()}${isProTarget(item.cat, t) ? "　★PRO" : ""}</option>`).join("")}
         </select>
       </label>
     </div>
@@ -459,10 +476,11 @@ function renderStrip(item) {
     el.classList.remove("done","error");
     el.querySelector(".dl").style.display = "none";
     el.querySelector(".bar").classList.remove("show");
-    setMsg(item, "");
+    setMsg(item, needsUpgrade(item) ? "★ この出力はPROプランの機能です" : "");
   });
   item.el = el;
   strips.appendChild(el);
+  if (needsUpgrade(item)) setMsg(item, "★ この出力はPROプランの機能です");
 }
 
 function escapeHtml(s){ return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
@@ -496,12 +514,20 @@ async function enqueue(item) {
   queueBusy = false;
   lcd("READY");
 }
-$("#convertAll").addEventListener("click", () => {
+$("#convertAll").addEventListener("click", async () => {
+  if (window.Billing) await Billing.ready;
+  if (!hasPro()) return showPaywall("一括変換");
   items.filter(i => i.status !== "done" && i.status !== "running").forEach(enqueue);
 });
 
 async function runConversion(item) {
   const target = item.el.querySelector("select").value;
+  if (window.Billing) await Billing.ready;
+  if (needsUpgrade(item)) {               // PRO の出力は、変換を始める前に案内する
+    setMsg(item, "★ この出力はPROプランの機能です");
+    showPaywall(target.toUpperCase() + " 出力");
+    return;
+  }
   item.status = "running";
   item.el.classList.remove("done","error");
   setMsg(item, "");
@@ -530,6 +556,35 @@ async function runConversion(item) {
   updateCounters();
 }
 
+/* ============ PRO プラン ============ */
+/* 動画変換・MP3出力・PDF組版・一括変換は PRO。コードは契約者にだけ /api/premium から配信される。 */
+function isProTarget(cat, target) {
+  return cat === "video" || target.startsWith("mp3") || (cat === "doc" && target === "pdf");
+}
+function hasPro() { return !!(window.Billing && Billing.state.pro); }
+function needsUpgrade(item) { return !hasPro() && isProTarget(item.cat, item.el.querySelector("select").value); }
+function showPaywall(feature) {
+  if (window.Billing) Billing.showPaywall(feature);
+}
+async function pro(name) {
+  if (!window.SCPro && window.Billing) {
+    await Billing.ready;
+    await Billing.loadPro();
+  }
+  if (!window.SCPro) {
+    showPaywall("この出力形式");
+    throw new Error("この変換はPROプランの機能です");
+  }
+  return window.SCPro[name];
+}
+if (window.Billing) {
+  Billing.onChange(st => {
+    document.body.classList.toggle("is-pro", st.pro);
+    $("#planrow").hidden = !st.available;
+    items.forEach(it => { if (it.status === "ready") setMsg(it, needsUpgrade(it) ? "★ この出力はPROプランの機能です" : ""); });
+  });
+}
+
 /* ============ 変換ディスパッチ ============ */
 async function convert(item, target, onProgress) {
   const { file, ext, cat } = item;
@@ -537,9 +592,9 @@ async function convert(item, target, onProgress) {
   if (cat === "image") return convertImage(file, base, target, onProgress);
   if (cat === "audio") return convertAudio(file, base, target, onProgress);
   if (cat === "video") {
-    if (target.startsWith("wav")) return extractAudio(file, base, "wav", onProgress);
-    if (target.startsWith("mp3")) return extractAudio(file, base, "mp3", onProgress);
-    return convertVideo(file, base, target, onProgress);
+    if (target.startsWith("wav")) return (await pro("extractAudio"))(file, base, "wav", onProgress);
+    if (target.startsWith("mp3")) return (await pro("extractAudio"))(file, base, "mp3", onProgress);
+    return (await pro("convertVideo"))(file, base, target, onProgress);
   }
   if (cat === "doc")  return convertDoc(file, ext, base, target, onProgress);
   if (cat === "data") return convertData(file, ext, base, target, onProgress);
@@ -622,16 +677,7 @@ async function decodeToBuffer(file, onProgress) {
 async function convertAudio(file, base, target, onProgress) {
   const buf = await decodeToBuffer(file, onProgress);
   onProgress(0.5);
-  const blob = target === "wav" ? bufferToWav(buf) : await bufferToMp3(buf, onProgress);
-  onProgress(1);
-  return { blob, name: base + "." + target };
-}
-async function extractAudio(file, base, target, onProgress) {
-  const buf = await decodeToBuffer(file, onProgress).catch(() => {
-    throw new Error("この動画から音声トラックをデコードできませんでした");
-  });
-  onProgress(0.5);
-  const blob = target === "wav" ? bufferToWav(buf) : await bufferToMp3(buf, onProgress);
+  const blob = target === "wav" ? bufferToWav(buf) : await (await pro("bufferToMp3"))(buf, onProgress);
   onProgress(1);
   return { blob, name: base + "." + target };
 }
@@ -661,102 +707,6 @@ function bufferToWav(abuf) { /* 16bit PCM */
   }
   return new Blob([buf], { type: "audio/wav" });
 }
-async function bufferToMp3(abuf, onProgress) {
-  await loadScript(LIB.lame);
-  if (typeof lamejs === "undefined") throw new Error("MP3エンコーダを読み込めませんでした");
-  const ch = Math.min(2, abuf.numberOfChannels);
-  const sr = abuf.sampleRate;
-  const enc = new lamejs.Mp3Encoder(ch, sr, 128);
-  const to16 = f => {
-    const out = new Int16Array(f.length);
-    for (let i = 0; i < f.length; i++) {
-      const v = Math.max(-1, Math.min(1, f[i]));
-      out[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
-    }
-    return out;
-  };
-  const L = to16(abuf.getChannelData(0));
-  const R = ch > 1 ? to16(abuf.getChannelData(1)) : null;
-  const block = 1152, chunks = [];
-  for (let i = 0; i < L.length; i += block) {
-    const l = L.subarray(i, i + block);
-    const r = R ? R.subarray(i, i + block) : undefined;
-    const out = ch > 1 ? enc.encodeBuffer(l, r) : enc.encodeBuffer(l);
-    if (out.length) chunks.push(new Uint8Array(out));
-    if (i % (block * 200) === 0) {
-      onProgress(0.5 + 0.45 * (i / L.length));
-      await new Promise(r2 => setTimeout(r2, 0));
-    }
-  }
-  const end = enc.flush();
-  if (end.length) chunks.push(new Uint8Array(end));
-  return new Blob(chunks, { type: "audio/mpeg" });
-}
-
-/* ============ 動画（実時間再エンコード） ============ */
-async function convertVideo(file, base, target, onProgress) {
-  if (!("MediaRecorder" in window)) throw new Error("この環境はMediaRecorderに未対応です");
-  const mimeCandidates = target === "mp4"
-    ? ["video/mp4"]
-    : ["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
-  const mime = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m));
-  if (!mime) throw new Error(target.toUpperCase() + "出力に未対応の環境です");
-
-  const url = URL.createObjectURL(file);
-  const video = document.createElement("video");
-  video.src = url;
-  video.playsInline = true;
-  video.style.cssText = "position:fixed;left:-9999px;top:0;width:2px";
-  document.body.appendChild(video);
-
-  await new Promise((res, rej) => {
-    video.onloadedmetadata = res;
-    video.onerror = () => rej(new Error("この動画はブラウザで再生（デコード）できません"));
-  });
-  const dur = video.duration;
-  if (!isFinite(dur) || dur <= 0) throw new Error("動画の長さを取得できませんでした");
-
-  /* 音声：要素をAudioContext経由でルーティング（無音再生＋キャプチャ両立） */
-  const actx = new (window.AudioContext || window.webkitAudioContext)();
-  const srcNode = actx.createMediaElementSource(video);
-  const dest = actx.createMediaStreamDestination();
-  srcNode.connect(dest);
-
-  const capture = video.captureStream ? video.captureStream() : video.mozCaptureStream();
-  const tracks = [...capture.getVideoTracks(), ...dest.stream.getAudioTracks()];
-  const stream = new MediaStream(tracks);
-
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
-  const chunks = [];
-  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-
-  const cleanup = () => {
-    video.pause(); video.remove(); URL.revokeObjectURL(url);
-    actx.close && actx.close();
-  };
-
-  return new Promise((resolve, reject) => {
-    const timer = setInterval(() => {
-      onProgress(Math.min(0.98, video.currentTime / dur));
-    }, 250);
-    rec.onstop = () => {
-      clearInterval(timer); cleanup();
-      if (!chunks.length) return reject(new Error("エンコード結果が空でした"));
-      const outExt = mime.startsWith("video/mp4") ? "mp4" : "webm";
-      resolve({ blob: new Blob(chunks, { type: mime.split(";")[0] }), name: base + "." + outExt });
-    };
-    rec.onerror = e => { clearInterval(timer); cleanup(); reject(new Error("録画エラー: " + (e.error && e.error.message || ""))); };
-    video.onended = () => { try { rec.stop(); } catch(e){} };
-    actx.resume().then(() => {
-      rec.start(1000);
-      return video.play();
-    }).catch(err => {
-      clearInterval(timer); cleanup();
-      reject(new Error("再生を開始できませんでした: " + err.message));
-    });
-  });
-}
-
 /* ============ 文書 ============ */
 async function readText(file) {
   return new Promise((res, rej) => {
@@ -867,118 +817,10 @@ async function convertDoc(file, ext, base, target, onProgress) {
     const body = html != null
       ? html
       : "<div style='white-space:pre-wrap'>" + escapeHtml(text) + "</div>";
-    const blob = await htmlToPdf(body, onProgress);
+    const blob = await (await pro("htmlToPdf"))(body, onProgress);
     return { blob, name: base + ".pdf" };
   }
   throw new Error("未対応の変換です");
-}
-
-/* ============ HTML→PDF（構造保持レンダリング・日本語対応） ============
-   見出し・表・箇条書き・段落をそのままA4ページ単位で組版し、
-   要素単位で改ページする（原稿内容には一切手を加えない）。 */
-async function htmlToPdf(bodyHtml, onProgress) {
-  await loadScript(LIB.jspdf);
-  await loadScript(LIB.h2c);
-  const { jsPDF } = window.jspdf;
-  const PW = 595.28, PH = 841.89;           /* A4 (pt) */
-  const W = 794, Hpx = 1123, PADX = 60, PADY = 52; /* A4 @96dpi (px) */
-
-  const host = document.createElement("div");
-  host.style.cssText = "position:fixed;left:-12000px;top:0;background:#fff";
-  host.innerHTML = `<style>
-    .pdfpage{width:${W}px;min-height:${Hpx}px;padding:${PADY}px ${PADX}px;box-sizing:border-box;
-      background:#fff;color:#111;overflow:hidden;
-      font-family:'Zen Kaku Gothic New','Hiragino Sans','Yu Gothic',sans-serif;
-      font-size:13.5px;line-height:1.9;word-break:break-word}
-    .pdfpage h1{font-size:23px;line-height:1.5;margin:0 0 18px;padding-bottom:8px;border-bottom:3px solid #222}
-    .pdfpage h2{font-size:18px;line-height:1.5;margin:22px 0 12px;padding-bottom:5px;border-bottom:1.5px solid #444}
-    .pdfpage h3{font-size:15.5px;margin:16px 0 8px;font-weight:700}
-    .pdfpage h4,.pdfpage h5{font-size:14px;margin:14px 0 6px;font-weight:700}
-    .pdfpage p{margin:0 0 11px}
-    .pdfpage ul,.pdfpage ol{margin:0 0 11px;padding-left:26px}
-    .pdfpage li{margin:2px 0}
-    .pdfpage table{border-collapse:collapse;width:100%;margin:4px 0 14px;font-size:12px;line-height:1.6}
-    .pdfpage th,.pdfpage td{border:1px solid #555;padding:5px 8px;vertical-align:top;text-align:left}
-    .pdfpage th{background:#ececec;font-weight:700}
-    .pdfpage pre{white-space:pre-wrap;word-break:break-all;background:#f4f4f4;padding:10px 12px;
-      font-size:11.5px;margin:0 0 12px;font-family:'IBM Plex Mono',monospace}
-    .pdfpage code{font-family:'IBM Plex Mono',monospace;font-size:.92em}
-    .pdfpage blockquote{margin:0 0 12px;padding:2px 14px;border-left:3px solid #999;color:#333}
-    .pdfpage img{max-width:100%;height:auto}
-    .pdfpage hr{border:none;border-top:1px solid #999;margin:16px 0}
-  </style>`;
-  document.body.appendChild(host);
-
-  /* 原稿をブロック単位に分解（テキストノードは段落として包むのみ） */
-  const src = document.createElement("div");
-  src.innerHTML = bodyHtml;
-  const blocks = [...src.childNodes]
-    .filter(n => !(n.nodeType === 3 && !n.textContent.trim()))
-    .map(n => {
-      if (n.nodeType === 3) { const p = document.createElement("p"); p.textContent = n.textContent; return p; }
-      return n;
-    });
-  if (!blocks.length) { host.remove(); throw new Error("PDF化する内容がありません"); }
-
-  /* 要素単位でページに詰め、収まらなければ改ページ */
-  const pages = [];
-  const newPage = () => { const d = document.createElement("div"); d.className = "pdfpage"; host.appendChild(d); pages.push(d); return d; };
-  let cur = newPage();
-  for (const b of blocks) {
-    cur.appendChild(b);
-    if (cur.scrollHeight <= Hpx + 2) continue;
-    if (cur.childElementCount > 1) { cur.removeChild(b); cur = newPage(); cur.appendChild(b); }
-    if (cur.scrollHeight > Hpx + 2) { cur.dataset.tall = "1"; cur = newPage(); } /* 単体で1頁超（長大な表等）→後段で行間分割 */
-  }
-
-  if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch(e){} }
-
-  const pdf = new jsPDF({ unit: "pt", format: "a4" });
-  const realPages = pages.filter(p => p.childElementCount);
-  let first = true;
-  for (let i = 0; i < realPages.length; i++) {
-    const pg = realPages[i];
-    const canvas = await html2canvas(pg, { scale: 2, backgroundColor: "#fff", logging: false, windowWidth: W });
-    if (pg.dataset.tall) {
-      /* 1頁超の要素：文字行を切断しない位置（空白行）を探して分割 */
-      const pagePx = Math.floor(canvas.width * (PH / PW));
-      let y = 0;
-      while (y < canvas.height) {
-        let cut = Math.min(y + pagePx, canvas.height);
-        if (cut < canvas.height) cut = Math.max(y + Math.floor(pagePx / 2), findWhiteCut(canvas, cut));
-        const pc = document.createElement("canvas");
-        pc.width = canvas.width; pc.height = cut - y;
-        const c2 = pc.getContext("2d");
-        c2.fillStyle = "#fff"; c2.fillRect(0, 0, pc.width, pc.height);
-        c2.drawImage(canvas, 0, y, canvas.width, cut - y, 0, 0, canvas.width, cut - y);
-        if (!first) pdf.addPage();
-        first = false;
-        pdf.addImage(pc.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, PW, (cut - y) * (PW / canvas.width));
-        y = cut;
-      }
-    } else {
-      if (!first) pdf.addPage();
-      first = false;
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, PW, PH);
-    }
-    onProgress(0.75 + 0.23 * ((i + 1) / realPages.length));
-    await new Promise(r => setTimeout(r, 0));
-  }
-  host.remove();
-  return pdf.output("blob");
-}
-/* 指定位置から上方向に「インクのない行」を探す（文字の途中で切らないため） */
-function findWhiteCut(canvas, y) {
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  for (let dy = 0; dy < 170 && y - dy > 1; dy++) {
-    const d = ctx.getImageData(0, y - dy, canvas.width, 1).data;
-    let ink = 0;
-    for (let x = 0; x < d.length; x += 24) {
-      if (d[x] < 238 || d[x + 1] < 238 || d[x + 2] < 238) { ink++; if (ink > 3) break; }
-    }
-    if (ink <= 3) return y - dy;
-  }
-  return y;
 }
 
 /* ============ データ（CSV / XLSX / JSON） ============ */

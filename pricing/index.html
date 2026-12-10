@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>料金プラン — Signal Converter</title>
+<meta name="description" content="Signal Converter PRO（月額500円）の機能と、お申し込み内容の確認">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=IBM+Plex+Mono:wght@400;500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --panel:#E7E9EB; --panel-deep:#D8DBDE; --ink:#17191C; --ink-soft:#5A6068;
+  --lcd-bg:#1B1611; --led-amber:#FFA028; --led-green:#2FD07E; --line:#B9BEC4;
+  --body-font:'Zen Kaku Gothic New',sans-serif; --mono:'IBM Plex Mono',monospace; --lcd:'DotGothic16',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--panel);color:var(--ink);font-family:var(--body-font);min-height:100vh;line-height:1.7;
+  background-image:linear-gradient(180deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 120px),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.018) 0 1px,transparent 1px 7px)}
+.rack{max-width:860px;margin:0 auto;padding:28px 16px 72px}
+header{border-bottom:2px solid var(--ink);padding-bottom:14px;margin-bottom:22px}
+header a{color:inherit;text-decoration:none}
+h1{font-family:var(--lcd);font-weight:400;font-size:clamp(1.4rem,4.4vw,2rem);letter-spacing:.06em;line-height:1.15}
+.sub{font-family:var(--mono);font-size:.72rem;color:var(--ink-soft);letter-spacing:.18em;margin-top:6px;text-transform:uppercase}
+
+.lcd{background:var(--lcd-bg);border-radius:6px;border:1px solid #000;
+  box-shadow:inset 0 2px 10px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.6);padding:18px 20px;margin-bottom:28px}
+.lcd .price{font-family:var(--lcd);color:var(--led-amber);font-size:clamp(1.6rem,6vw,2.4rem);letter-spacing:.08em;
+  text-shadow:0 0 10px rgba(255,160,40,.45);line-height:1.2}
+.lcd .price small{font-size:.5em;letter-spacing:.12em}
+.lcd p{color:#d9c7a8;font-size:.82rem;margin-top:6px}
+
+h2{font-size:1.05rem;letter-spacing:.04em;margin:34px 0 12px;display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--led-amber);box-shadow:0 0 6px rgba(255,160,40,.7)}
+
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.plan{background:#F4F5F6;border:1px solid var(--line);border-radius:8px;padding:18px}
+.plan.pro{border:2px solid var(--ink)}
+.plan h3{font-family:var(--mono);font-size:.8rem;letter-spacing:.16em;margin-bottom:4px}
+.plan .p{font-weight:700;font-size:1.05rem;margin-bottom:10px}
+.plan ul{list-style:none;font-size:.86rem}
+.plan li{padding:6px 0;border-top:1px dashed var(--line)}
+.plan li:first-child{border-top:none}
+.plan.pro li strong{color:var(--ink)}
+.plan .inherit{color:var(--ink-soft);font-size:.8rem}
+
+.confirm{background:#fff;border:2px solid var(--ink);border-radius:10px;padding:6px 20px 20px}
+.confirm dl{display:grid;grid-template-columns:9.5em 1fr;font-size:.88rem}
+.confirm dt,.confirm dd{padding:12px 0;border-bottom:1px solid var(--panel-deep)}
+.confirm dt{font-weight:700;padding-right:12px}
+.confirm dd strong{font-size:1rem}
+.agree{display:flex;gap:10px;align-items:flex-start;margin:18px 0 14px;font-size:.88rem;cursor:pointer}
+.agree input{width:20px;height:20px;margin-top:3px;accent-color:var(--ink);flex-shrink:0}
+.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cta .hint{font-size:.78rem;color:var(--ink-soft)}
+
+button{font-family:var(--body-font);font-weight:700;font-size:.9rem;border:1px solid var(--ink);border-radius:6px;
+  padding:12px 20px;cursor:pointer;letter-spacing:.04em;background:#fff;color:var(--ink);transition:background .15s}
+button:hover{background:var(--ink);color:#fff}
+button:focus-visible{outline:2px solid var(--led-amber);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:disabled:hover{background:#fff;color:var(--ink)}
+button.primary{background:var(--ink);color:#fff}
+button.primary:disabled:hover{background:var(--ink);color:#fff}
+button.ghost{border-color:var(--line);color:var(--ink-soft)}
+
+.status{background:#F4F5F6;border:1px solid var(--line);border-radius:8px;padding:16px 18px;font-size:.9rem;margin-bottom:14px}
+.status[hidden]{display:none}
+.links{margin-top:40px;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:.82rem}
+.links a{color:var(--ink);font-weight:700;text-underline-offset:3px}
+footer{margin-top:24px;font-family:var(--mono);font-size:.66rem;color:var(--ink-soft);letter-spacing:.1em}
+
+@media(max-width:620px){
+  .plans{grid-template-columns:1fr}
+  .confirm dl{grid-template-columns:1fr}
+  .confirm dt{border-bottom:none;padding-bottom:0}
+  .confirm dd{padding-top:4px}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="rack">
+
+  <header>
+    <a href="/signal-converter/"><h1>SIGNAL CONVERTER</h1></a>
+    <div class="sub">PRO Plan ── 料金とお申し込み内容</div>
+  </header>
+
+  <div id="account" hidden></div>
+
+  <div class="lcd">
+    <div class="price">¥500 <small>/ 月（税込）</small></div>
+    <p>動画・MP3・PDF組版・一括変換が使えるようになります。いつでも解約できます。</p>
+  </div>
+
+  <h2>プランの違い</h2>
+  <div class="plans">
+    <div class="plan">
+      <h3>FREE</h3>
+      <div class="p">0円</div>
+      <ul>
+        <li>画像の変換（PNG / JPG / WebP / BMP）</li>
+        <li>音声 → WAV</li>
+        <li>文書の変換（DOCX / MD / TXT / HTML、PDF → テキスト）</li>
+        <li>データの変換（CSV / XLSX / JSON / HTML表）</li>
+      </ul>
+    </div>
+    <div class="plan pro">
+      <h3>★ PRO</h3>
+      <div class="p">月額500円（税込）</div>
+      <ul>
+        <li class="inherit">FREE のすべての機能</li>
+        <li><strong>動画の変換</strong>（WebM、対応環境ではMP4）と、動画からの音声抽出</li>
+        <li><strong>MP3 出力</strong>（128kbps）</li>
+        <li><strong>PDF 組版</strong>：見出し・表・箇条書き・改行を保ったまま A4 で出力</li>
+        <li><strong>一括変換</strong>：複数ファイルをまとめて処理</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 id="confirm-title">お申し込み内容の確認</h2>
+  <div class="status" id="status" hidden></div>
+
+  <section class="confirm" aria-labelledby="confirm-title">
+    <dl>
+      <dt>サービス</dt>
+      <dd>Signal Converter PRO（上記PRO機能の利用権・1アカウント分）</dd>
+      <dt>料金</dt>
+      <dd><strong>月額500円（税込）</strong><br>自動更新の定期契約です。2回目以降も毎月500円をお支払いいただきます。</dd>
+      <dt>契約期間</dt>
+      <dd>1か月ごとの自動更新です。最低契約期間はありません。</dd>
+      <dt>お支払い時期</dt>
+      <dd>お申し込み時に初回分を決済し、以降は毎月の契約更新日に自動で決済します。</dd>
+      <dt>お支払い方法</dt>
+      <dd>クレジットカード（次の画面の Stripe 決済ページで入力します）</dd>
+      <dt>提供時期</dt>
+      <dd>決済完了後すぐにご利用いただけます。</dd>
+      <dt>解約</dt>
+      <dd>いつでも「プラン管理」から解約できます。解約後も、お支払い済みの期間の末日までご利用いただけ、次回以降の請求は発生しません。日割りでの返金はありません。</dd>
+      <dt>動作環境</dt>
+      <dd>最新版の Chrome / Edge / Safari / Firefox。動画変換は MediaRecorder に対応したブラウザが必要で、MP4 出力は一部の環境に限られます。</dd>
+      <dt>ご契約者</dt>
+      <dd id="who">ログインすると表示されます</dd>
+    </dl>
+
+    <label class="agree">
+      <input type="checkbox" id="agree">
+      <span>上記の内容（自動更新されること、解約の方法と条件を含む）を確認しました。</span>
+    </label>
+
+    <div class="cta">
+      <button class="primary" id="go" disabled>確認画面の内容で申し込む（決済画面へ）</button>
+      <span class="hint" id="hint">内容を確認のうえ、チェックを入れてください。</span>
+    </div>
+  </section>
+
+  <nav class="links">
+    <a href="/legal/tokushoho.html">特定商取引法に基づく表記</a>
+    <a href="/signal-converter/">Signal Converter に戻る</a>
+  </nav>
+  <footer>CONNECTING DOTS PUBLISHING</footer>
+</div>
+
+<script src="/shared/billing.js"></script>
+<script>
+"use strict";
+(function () {
+  const go = document.getElementById("go");
+  const agree = document.getElementById("agree");
+  const hint = document.getElementById("hint");
+  const who = document.getElementById("who");
+  const status = document.getElementById("status");
+
+  function update(st) {
+    agree.disabled = false;
+    status.hidden = true;
+    if (!st.available) {
+      go.disabled = true;
+      agree.disabled = true;
+      go.textContent = "現在お申し込みを受け付けていません";
+      hint.textContent = "";
+      return;
+    }
+    if (st.pro) {
+      who.textContent = st.email;
+      status.hidden = false;
+      status.textContent = "PROプランをご契約中です。解約・カードの変更・請求履歴は「プラン管理」から行えます。";
+      go.disabled = false;
+      agree.disabled = true;
+      go.textContent = "プラン管理を開く";
+      hint.textContent = "";
+      return;
+    }
+    if (!st.loggedIn) {
+      who.textContent = "ログインすると表示されます";
+      go.disabled = false;
+      go.textContent = "ログインして申し込む";
+      hint.textContent = "メールアドレスにログイン用リンクをお送りします。";
+      return;
+    }
+    who.textContent = st.email;
+    go.textContent = "確認画面の内容で申し込む（決済画面へ）";
+    go.disabled = !agree.checked;
+    hint.textContent = agree.checked ? "Stripe の決済画面に移動します。" : "内容を確認のうえ、チェックを入れてください。";
+  }
+
+  agree.addEventListener("change", () => update(Billing.state));
+  go.addEventListener("click", () => {
+    const st = Billing.state;
+    if (st.pro) return Billing.portal();
+    if (!st.loggedIn) return Billing.showLogin("/pricing/");
+    if (!agree.checked) return;
+    Billing.checkout(go);
+  });
+  Billing.onChange(update);
+})();
+</script>
+</body>
+</html>
