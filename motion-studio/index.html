@@ -39,6 +39,11 @@ textarea:focus{outline:none;border-color:var(--vio)}
 .key:focus{outline:none;border-color:var(--vio)}
 .back{color:var(--muted);font-size:12px;text-decoration:none;margin-left:8px}
 .back:hover{color:var(--text)}
+.plan{font-size:11px;font-weight:700;text-decoration:none;padding:3px 10px;border-radius:999px;border:1px solid var(--vio);color:var(--text);white-space:nowrap}
+.plan.pro{background:var(--grad);color:#0c0e13;border-color:transparent}
+.plan[hidden]{display:none}
+.key[hidden]{display:none}
+option:disabled{color:var(--muted)}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .chip{padding:8px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--muted);cursor:pointer;font-size:12px;transition:.15s;user-select:none}
 .chip.on{border-color:var(--vio);color:var(--text);background:#7c6cff22}
@@ -73,6 +78,7 @@ canvas{width:100%;height:100%;display:block}
   <div class="logo">M</div>
   <h1>Motion Studio</h1>
   <a class="back" href="../">← アプリ一覧</a>
+  <a class="plan" id="planBadge" href="../account/" hidden></a>
   <span class="sub">画像・動画 → モーション映像<br>（ブラウザ完結）</span>
 </header>
 
@@ -94,7 +100,7 @@ canvas{width:100%;height:100%;display:block}
       <textarea id="prompt" placeholder="例：夕暮れの街をゆっくりズームインしながら、映画のような色調で塵が舞う"></textarea>
       <input type="password" id="apiKey" class="key" placeholder="Anthropic API キー（sk-ant-…）" autocomplete="off">
       <button class="btn ghost" id="aiBtn">✦ AIにモーションを提案させる</button>
-      <div class="hint">Claude が素材とプロンプトを解析し、下の設定を自動調整します。API キーはこの端末のブラウザ内にのみ保存され、Anthropic 以外には送信されません。キーがなくても手動設定はすべて使えます。</div>
+      <div class="hint" id="aiHint">Claude が素材とプロンプトを解析し、下の設定を自動調整します。API キーはこの端末のブラウザ内にのみ保存され、Anthropic 以外には送信されません。キーがなくても手動設定はすべて使えます。</div>
     </div>
 
     <div class="block">
@@ -173,6 +179,7 @@ canvas{width:100%;height:100%;display:block}
   </main>
 </div>
 
+<script src="../js/billing.js"></script>
 <script>
 'use strict';
 /* ============ error surfacing ============ */
@@ -541,9 +548,16 @@ $('aiBtn').addEventListener('click', async function(){
     tctx.drawImage(m,(tmp.width-mw*s)/2,(tmp.height-mh*s)/2,mw*s,mh*s);
     const b64 = tmp.toDataURL('image/jpeg',0.8).split(',')[1];
 
+    let cfg;
+    if(PLAN.isPremium){
+      // Pro：運営側のキーでサーバー経由（APIキー入力不要）
+      cfg = await Billing.request('POST', '/api/premium/ai-suggest', { image: b64, prompt: $('prompt').value.trim() });
+    } else {
     const apiKey = $('apiKey').value.trim();
     if(!apiKey){
-      setStatus('AI提案を使うには Anthropic API キーを入力してください。', 'err');
+      setStatus(PLAN.gated
+        ? 'AI提案を使うには Anthropic API キーを入力してください（Pro プランならキー不要です）。'
+        : 'AI提案を使うには Anthropic API キーを入力してください。', 'err');
       $('aiBtn').disabled = false;
       return;
     }
@@ -580,13 +594,15 @@ $('aiBtn').addEventListener('click', async function(){
     }
     const text = (data.content||[]).filter(function(i){return i.type==='text';})
                  .map(function(i){return i.text;}).join('');
-    const cfg = JSON.parse(text.replace(/```json|```/g,'').trim());
+    cfg = JSON.parse(text.replace(/```json|```/g,'').trim());
+    }
 
     if(cfg.motion){ S.motion=cfg.motion; setChip('motionRow',cfg.motion); }
     if(cfg.filter){ S.filter=cfg.filter; setChip('filterRow',cfg.filter); }
     if(cfg.particles){ S.particles=cfg.particles; setChip('particleRow',cfg.particles); initParticles(); }
     if(cfg.intensity){ S.intensity=cfg.intensity; $('intensity').value=cfg.intensity; }
-    setStatus('✦ AI提案を適用：' + (cfg.reason || '設定を更新しました'), 'ai');
+    setStatus('✦ AI提案を適用：' + (cfg.reason || '設定を更新しました') +
+      (typeof cfg.remainingToday === 'number' ? '（本日あと' + cfg.remainingToday + '回）' : ''), 'ai');
     if(!S.playing) play();
   }catch(err){
     setStatus('AI解析に失敗しました（' + (err && err.message ? err.message : '不明なエラー') + '）。手動で設定を調整してください。', 'err');
@@ -594,6 +610,44 @@ $('aiBtn').addEventListener('click', async function(){
     $('aiBtn').disabled = false;
   }
 });
+
+/* ============ plan (Free / Pro) ============ */
+// GitHub Pages など課金バックエンドのない公開先では gated=false（全機能を無料のまま）
+const PLAN = { gated: false, isPremium: false };
+const PRO_OPTIONS = [['duration', ['8', '12']], ['res', ['1920']]];
+const DEFAULTS = { duration: '5', res: '1280' };
+
+function applyPlan(me){
+  PLAN.gated = !!me.enabled;
+  PLAN.isPremium = !!me.isPremium;
+  const locked = PLAN.gated && !PLAN.isPremium;
+
+  PRO_OPTIONS.forEach(function(pair){
+    const sel = $(pair[0]);
+    Array.prototype.forEach.call(sel.options, function(o){
+      if(pair[1].indexOf(o.value) < 0) return;
+      o.disabled = locked;
+      o.textContent = o.textContent.replace('（Pro）', '') + (locked ? '（Pro）' : '');
+    });
+    if(locked && pair[1].indexOf(sel.value) >= 0){
+      sel.value = DEFAULTS[pair[0]];
+      sel.dispatchEvent(new Event('change'));
+    }
+  });
+
+  $('apiKey').hidden = PLAN.isPremium;
+  $('aiHint').textContent = PLAN.isPremium
+    ? 'Pro プラン：API キーなしで Claude が素材とプロンプトを解析し、下の設定を自動調整します（1日50回まで）。'
+    : $('aiHint').dataset.free;
+
+  const badge = $('planBadge');
+  badge.hidden = !PLAN.gated;
+  badge.classList.toggle('pro', PLAN.isPremium);
+  badge.textContent = PLAN.isPremium ? 'Pro' : (me.loggedIn ? 'Free · Pro にする' : 'ログイン / Pro');
+}
+
+$('aiHint').dataset.free = $('aiHint').textContent;
+if(window.Billing){ Billing.me().then(applyPlan); }
 
 try{ const k = localStorage.getItem('motionStudioApiKey'); if(k) $('apiKey').value = k; }catch(e){}
 initParticles();

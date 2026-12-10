@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>アカウント・プラン | Web Apps Archive</title>
+  <style>
+    :root { --bg:#121212; --panel:#1c1b19; --line:#2f2d29; --ink:#ece7df; --ink-2:#b3ab9f; --accent:#f2a33a; --ok:#6fcf97; --warn:#ff8a7a; }
+    @media (prefers-color-scheme: light) {
+      :root { --bg:#f4f1ea; --panel:#fbf9f5; --line:#ddd6c9; --ink:#1f1b16; --ink-2:#5a5247; --accent:#c9760a; --ok:#1f8a4c; --warn:#c0392b; }
+    }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,'Hiragino Sans',sans-serif; line-height:1.7; }
+    main { width:min(560px, 100% - 32px); margin:0 auto; padding:40px 0 64px; }
+    a { color:var(--accent); }
+    .crumb { font-size:13px; color:var(--ink-2); text-decoration:none; }
+    h1 { font-size:24px; margin:8px 0 24px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+    .card h2 { font-size:16px; margin:0 0 8px; }
+    .muted { color:var(--ink-2); font-size:14px; margin:0 0 12px; }
+    .price { font-size:28px; font-weight:700; margin:4px 0 12px; }
+    .price small { font-size:14px; font-weight:400; color:var(--ink-2); }
+    ul.features { margin:0 0 16px; padding-left:20px; }
+    ul.features li { margin:2px 0; }
+    label { display:block; font-size:13px; color:var(--ink-2); margin-bottom:6px; }
+    input[type=email] { width:100%; padding:12px; font-size:16px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); }
+    input[type=email]:focus { outline:2px solid var(--accent); outline-offset:1px; }
+    button { width:100%; margin-top:12px; padding:13px; font-size:15px; font-weight:700; border-radius:8px; border:none; cursor:pointer; font-family:inherit; }
+    button:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+    .primary { background:var(--accent); color:#121212; }
+    .ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+    button:disabled { opacity:.5; cursor:default; }
+    .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:700; border:1px solid var(--line); }
+    .badge.pro { background:var(--accent); color:#121212; border-color:var(--accent); }
+    .note { padding:12px 14px; border-radius:8px; font-size:14px; margin-bottom:16px; border:1px solid var(--line); }
+    .note.ok { border-color:var(--ok); color:var(--ok); }
+    .note.warn { border-color:var(--warn); color:var(--warn); }
+    .row { display:flex; justify-content:space-between; gap:12px; font-size:14px; padding:6px 0; border-bottom:1px solid var(--line); }
+    .row:last-child { border-bottom:none; }
+    .row span:first-child { color:var(--ink-2); }
+    footer { margin-top:32px; font-size:13px; color:var(--ink-2); display:flex; gap:16px; flex-wrap:wrap; }
+    [hidden] { display:none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="crumb" href="../">← Web Apps Archive</a>
+  <h1>アカウント・プラン</h1>
+
+  <div id="notice" class="note" hidden></div>
+
+  <!-- 課金非対応ホスト（GitHub Pages 等） -->
+  <section id="viewDisabled" class="card" hidden>
+    <h2>このサイトでは有料プランを扱っていません</h2>
+    <p class="muted">こちらの公開先では、すべての機能を無料でご利用いただけます。</p>
+  </section>
+
+  <!-- 未ログイン -->
+  <section id="viewLogin" hidden>
+    <div class="card">
+      <h2>ログイン / 新規登録</h2>
+      <p class="muted">メールアドレスにログイン用リンクをお送りします。パスワードは不要です。初めての方はそのまま登録されます。</p>
+      <form id="loginForm">
+        <label for="email">メールアドレス</label>
+        <input id="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        <button class="primary" type="submit" id="loginBtn">ログイン用リンクを送る</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ログイン済み -->
+  <section id="viewAccount" hidden>
+    <div class="card">
+      <h2>現在のプラン <span id="planBadge" class="badge">Free</span></h2>
+      <div class="row"><span>メールアドレス</span><span id="accEmail"></span></div>
+      <div class="row" id="rowRenew" hidden><span id="renewLabel">次回の更新日</span><span id="renewDate"></span></div>
+    </div>
+
+    <div class="card" id="cardUpgrade" hidden>
+      <h2>Pro プラン</h2>
+      <p class="price">500円<small>／月（税込）</small></p>
+      <ul class="features">
+        <li>Motion Studio の AI 提案を API キーなしで利用（1日50回まで）</li>
+        <li>Motion Studio の 1080p 書き出し</li>
+        <li>Motion Studio の 8秒・12秒の書き出し</li>
+      </ul>
+      <p class="muted">毎月自動更新されます。いつでもこのページから解約でき、解約後も支払い済み期間の末日までご利用いただけます。詳しくは<a href="../tokushoho/">特定商取引法に基づく表記</a>をご覧ください。</p>
+      <button class="primary" id="upgradeBtn">Pro プランに申し込む</button>
+    </div>
+
+    <div class="card" id="cardManage" hidden>
+      <h2>プランの管理</h2>
+      <p class="muted">解約、カードの変更、請求書の確認は Stripe のお客様ページで行えます。</p>
+      <button class="ghost" id="portalBtn">プランの管理を開く</button>
+    </div>
+
+    <button class="ghost" id="logoutBtn">ログアウト</button>
+  </section>
+
+  <footer>
+    <a href="../tokushoho/">特定商取引法に基づく表記</a>
+    <a href="../privacy/">プライバシーポリシー</a>
+  </footer>
+</main>
+
+<script src="../js/billing.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var params = new URLSearchParams(location.search);
+
+  function notice(text, kind) {
+    var n = $('notice');
+    n.textContent = text;
+    n.className = 'note' + (kind ? ' ' + kind : '');
+    n.hidden = !text;
+  }
+  function busy(btn, on, label) {
+    btn.disabled = on;
+    if (label) btn.textContent = label;
+  }
+  function show(view) {
+    ['viewDisabled', 'viewLogin', 'viewAccount'].forEach(function (v) { $(v).hidden = v !== view; });
+  }
+
+  function render(me) {
+    if (!me.enabled) return show('viewDisabled');
+    if (me.unreachable) notice('サーバーに接続できませんでした。時間をおいて再読み込みしてください。', 'warn');
+    if (!me.loggedIn) return show('viewLogin');
+
+    show('viewAccount');
+    $('accEmail').textContent = me.email;
+    var badge = $('planBadge');
+    badge.textContent = me.isPremium ? 'Pro' : (me.plan === 'past_due' || me.plan === 'unpaid' ? '支払い確認待ち' : 'Free');
+    badge.className = 'badge' + (me.isPremium ? ' pro' : '');
+
+    $('rowRenew').hidden = !(me.isPremium && me.currentPeriodEnd);
+    $('renewLabel').textContent = me.cancelAtPeriodEnd ? '利用期限（解約予約済み）' : '次回の更新日';
+    $('renewDate').textContent = Billing.formatDate(me.currentPeriodEnd);
+
+    var needsFix = me.plan === 'past_due' || me.plan === 'unpaid';
+    $('cardUpgrade').hidden = me.isPremium || needsFix;
+    $('cardManage').hidden = !me.hasBillingAccount;
+    if (needsFix) {
+      notice('お支払いを確認できませんでした。「プランの管理」からカード情報をご確認ください。確認できるまで Pro 機能は停止しています。', 'warn');
+    }
+  }
+
+  // 決済直後は Webhook の反映を少し待つ
+  function waitForPremium(tries) {
+    return Billing.me(true).then(function (me) {
+      if (me.isPremium || tries <= 0) return me;
+      return new Promise(function (r) { setTimeout(r, 2000); }).then(function () { return waitForPremium(tries - 1); });
+    });
+  }
+
+  var first;
+  if (params.get('checkout') === 'success') {
+    notice('お支払いを確認しています…');
+    first = waitForPremium(8).then(function (me) {
+      notice(me.isPremium
+        ? 'Pro プランへのお申し込みが完了しました。ありがとうございます。'
+        : 'お支払いは受け付けました。反映に時間がかかっています。少し待ってから再読み込みしてください。',
+        me.isPremium ? 'ok' : 'warn');
+      return me;
+    });
+  } else {
+    if (params.get('checkout') === 'cancel') notice('お申し込みは完了していません。料金は発生していません。');
+    if (params.get('login') === 'success') notice('ログインしました。', 'ok');
+    if (params.get('login') === 'expired') notice('ログイン用リンクの有効期限が切れているか、すでに使用済みです。もう一度お送りください。', 'warn');
+    first = Billing.me(true);
+  }
+  first.then(render);
+  if (params.has('checkout') || params.has('login')) history.replaceState(null, '', location.pathname);
+
+  $('loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('email').value.trim();
+    busy($('loginBtn'), true, '送信中…');
+    Billing.requestLogin(email).then(function () {
+      notice(email + ' にログイン用リンクを送りました。メールのリンクを15分以内に開いてください。届かない場合は迷惑メールフォルダもご確認ください。', 'ok');
+      busy($('loginBtn'), false, 'もう一度送る');
+    }).catch(function (err) {
+      notice(err.message, 'warn');
+      busy($('loginBtn'), false, 'ログイン用リンクを送る');
+    });
+  });
+
+  $('upgradeBtn').addEventListener('click', function () {
+    busy($('upgradeBtn'), true, 'お支払い画面に移動しています…');
+    Billing.checkout().catch(function (err) {
+      notice(err.message, 'warn');
+      busy($('upgradeBtn'), false, 'Pro プランに申し込む');
+    });
+  });
+
+  $('portalBtn').addEventListener('click', function () {
+    busy($('portalBtn'), true, '移動しています…');
+    Billing.portal().catch(function (err) {
+      notice(err.message, 'warn');
+      busy($('portalBtn'), false, 'プランの管理を開く');
+    });
+  });
+
+  $('logoutBtn').addEventListener('click', function () {
+    Billing.logout().then(function () { return Billing.me(true); }).then(function (me) {
+      notice('ログアウトしました。');
+      render(me);
+    });
+  });
+})();
+</script>
+</body>
+</html>
