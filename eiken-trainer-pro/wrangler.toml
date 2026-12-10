@@ -1,0 +1,16 @@
+# Cloudflare Pages プロジェクト設定
+# ダッシュボードで「ルートディレクトリ」を eiken-trainer-pro に設定してください。
+name = "eiken-trainer"
+compatibility_date = "2025-09-01"
+pages_build_output_dir = "public"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "eiken-trainer-db"
+# `npx wrangler d1 create eiken-trainer-db` で表示された ID に置き換えてください
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+[vars]
+# 秘密でない値のみここに書く。秘密値（STRIPE_SECRET_KEY 等）はダッシュボードで設定。
+APP_URL = "https://eiken-trainer.pages.dev"
+MAIL_FROM = "英検トレーナー <no-reply@example.com>"

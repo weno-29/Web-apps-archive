@@ -1,0 +1,7 @@
+# `npx wrangler pages dev` 用。.dev.vars にコピーして値を入れる（.dev.vars はコミットしない）
+STRIPE_SECRET_KEY=sk_test_xxx
+STRIPE_WEBHOOK_SECRET=whsec_xxx
+STRIPE_PRICE_ID=price_xxx
+RESEND_API_KEY=
+DEV_MODE=1
+APP_URL=http://localhost:8788

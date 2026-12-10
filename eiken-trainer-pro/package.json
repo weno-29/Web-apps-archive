@@ -1,0 +1,11 @@
+{
+  "name": "eiken-trainer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "npx wrangler pages dev",
+    "db:migrate:local": "npx wrangler d1 migrations apply eiken-trainer-db --local",
+    "db:migrate:remote": "npx wrangler d1 migrations apply eiken-trainer-db --remote"
+  }
+}

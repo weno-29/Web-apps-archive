@@ -1,0 +1,28 @@
+// オフライン用キャッシュ（ネットワーク優先）。
+// /api/* はログイン・課金状態を扱うため、決してキャッシュしない。
+const CACHE = "eiken-trainer-v2";
+const ASSETS = ["/", "/index.html", "/manifest.json", "/icon.svg", "/icon-192.png", "/icon-512.png",
+                "/tokushoho.html", "/terms.html"];
+
+self.addEventListener("install", e => {
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+self.addEventListener("activate", e => {
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+});
+self.addEventListener("fetch", e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== "GET") return;
+  if (url.origin !== location.origin) return;          // フォント等は既定の動作
+  if (url.pathname.startsWith("/api/")) return;         // API はキャッシュ対象外
+  // クエリ付き（?checkout=success など）は同じページとして扱う
+  const key = url.pathname === "/" ? "/" : url.pathname;
+  e.respondWith(
+    fetch(e.request).then(res => {
+      if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
+      return res;
+    }).catch(() => caches.match(key).then(r => r || caches.match("/index.html")))
+  );
+});
